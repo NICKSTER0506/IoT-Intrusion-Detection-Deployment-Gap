@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Arduino Uno Q — IoT IDS Live Benchmark</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Courier New', monospace; }
+  body { background: #f4f4f0; color: #111; padding: 24px; max-width: 1200px; margin: auto; }
+  h1 { font-size: 24px; text-transform: uppercase; border-bottom: 4px solid #111; padding-bottom: 10px; margin-bottom: 20px; }
+  h2 { font-size: 15px; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px; }
+  .box { background: #fff; border: 3px solid #111; padding: 16px; margin-bottom: 20px; box-shadow: 5px 5px 0 #111; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .stat { background: #fff; border: 3px solid #111; padding: 14px; box-shadow: 4px 4px 0 #111; }
+  .stat-label { font-size: 11px; text-transform: uppercase; color: #555; }
+  .stat-val { font-size: 28px; font-weight: bold; margin-top: 4px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input { border: 2px solid #111; padding: 8px; font-size: 13px; width: 170px; background: #fafafa; }
+  button { border: 2px solid #111; background: #fff; padding: 10px 14px; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 12px; }
+  button:hover { background: #111; color: #fff; }
+  button.active { background: #111; color: #ffeb3b; }
+  button.atk { background: #ffdddd; }
+  button.atk:hover { background: #d32f2f; color: #fff; }
+  button.benign { background: #ddffdd; }
+  button.benign:hover { background: #2e7d32; color: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border: 2px solid #111; padding: 8px 10px; text-align: left; }
+  th { background: #111; color: #fff; text-transform: uppercase; font-size: 11px; }
+  .badge { display: inline-block; padding: 2px 8px; border: 2px solid #111; font-size: 11px; font-weight: bold; }
+  .online { background: #b9f6ca; }
+  .offline { background: #ffcdd2; }
+</style>
+</head>
+<body>
+  <h1>Arduino Uno Q // Real-Time IoT IDS Deployment Audit</h1>
+
+  <!-- Connection Bar -->
+  <div class="box row">
+    <label><b>Uno Q IP:</b> <input id="unoIp" value="192.168.1.11"></label>
+    <label><b>Traffic Gen IP:</b> <input id="genIp" value="192.168.1.5"></label>
+    <span id="connBadge" class="badge offline">UNO Q: OFFLINE</span>
+    <span id="activeModel" style="font-weight:bold; margin-left:auto;">Active: None</span>
+  </div>
+
+  <!-- Live Telemetry Cards -->
+  <div class="grid-4">
+    <div class="stat"><div class="stat-label">Live Accuracy</div><div class="stat-val" id="mAcc">--%</div></div>
+    <div class="stat"><div class="stat-label">Flows Processed</div><div class="stat-val" id="mTotal">0</div></div>
+    <div class="stat"><div class="stat-label">Attacks / Benign Pred</div><div class="stat-val" id="mSplit">0 / 0</div></div>
+    <div class="stat"><div class="stat-label">Live Process RAM (RSS)</div><div class="stat-val" id="mRss">-- MB</div></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="grid-2">
+    <div class="box">
+      <h2>1. Switch Real Model on Arduino Uno Q</h2>
+      <div class="row">
+        <button id="btn-paper" onclick="switchModel('paper')">1. Paper BiLSTM (2017)</button>
+        <button id="btn-retrained" onclick="switchModel('retrained')">2. Retrained BiLSTM (Live)</button>
+        <button id="btn-onnx" onclick="switchModel('onnx')">3. Patched LeanIDSNet (ONNX)</button>
+        <button class="atk" onclick="stopAndReport()">■ Stop & Report</button>
+      </div>
+      <p id="modelStatus" style="margin-top:10px; font-size:12px; color:#444;">Kills previous process & boots real runtime on Uno Q.</p>
+    </div>
+
+    <div class="box">
+      <h2>2. Fire Real Traffic from Docker Container</h2>
+      <div class="row">
+        <button class="benign" onclick="fireTraffic('benign')">Benign Burst</button>
+        <button class="atk" onclick="fireTraffic('syn_flood')">SYN Flood</button>
+        <button class="atk" onclick="fireTraffic('port_scan')">Nmap Scan</button>
+        <button class="atk" onclick="fireTraffic('udp_flood')">UDP Flood</button>
+        <button class="atk" onclick="fireTraffic('full_suite')">Full Attack Suite</button>
+      </div>
+      <p id="genStatus" style="margin-top:10px; font-size:12px; color:#444;">Traffic Generator: Ready</p>
+    </div>
+  </div>
+  
+<div class="box" id="reportBox" style="display:none; background:#fffef0;">
+  <h2>Last Run Detailed Report & Dataset Archive</h2>
+  <div id="reportContent" style="font-size:13px; line-height:1.7;"></div>
+</div>
+
+  <!-- Reference Comparison Table -->
+  <div class="box">
+    <h2>Recorded Benchmark Summary (Dataset vs. Real Hardware Deployment)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Scenario</th>
+          <th>Key Change Made</th>
+          <th>Accuracy</th>
+          <th>Attack Recall</th>
+          <th>Infer Latency</th>
+          <th>Process RAM</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Paper Offline (Friday IID)</td><td>Static 2017 CSV, batch-512</td><td>99.91%</td><td>99.87%</td><td>13.90 ms (b=1)</td><td>617.0 MB</td></tr>
+        <tr><td>Paper Live (Uno Q)</td><td>Real packets via cicflowmeter</td><td><b>1.92%</b></td><td><b>0.00%</b></td><td>~4.8–8.5 ms</td><td>345.2 MB</td></tr>
+        <tr><td>Retrained BiLSTM (Uno Q)</td><td>Trained on live traffic + balanced loss</td><td><b>99.90%</b></td><td><b>99.92%</b></td><td>~4.8–8.5 ms</td><td>345.2 MB</td></tr>
+        <tr><td>Patched LeanIDSNet (ONNX)</td><td>Removed BiLSTM + stripped PyTorch</td><td><b>99.82%</b></td><td><b>99.93%</b></td><td><b>0.76 ms</b></td><td><b>168.9 MB</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<script>
+  async function switchModel(scenario) {
+    const unoIp = document.getElementById('unoIp').value.trim();
+    const genIp = document.getElementById('genIp').value.trim();
+    document.getElementById('modelStatus').innerText = `Switching Uno Q to ${scenario}... (takes ~3s)`;
+    await fetch(`http://${unoIp}:8081/switch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario, attacker_ip: genIp })
+    });
+    ['paper','retrained','onnx'].forEach(k => document.getElementById('btn-'+k).classList.remove('active'));
+    document.getElementById('btn-'+scenario).classList.add('active');
+    document.getElementById('modelStatus').innerText = `Active process booted: ${scenario}`;
+  }
+
+  async function fireTraffic(profile) {
+    const unoIp = document.getElementById('unoIp').value.trim();
+    const genIp = document.getElementById('genIp').value.trim();
+    document.getElementById('genStatus').innerText = `Firing real ${profile} at ${unoIp}...`;
+    await fetch(`http://${genIp}:9090/trigger`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, target_ip: unoIp })
+    });
+  }
+
+  async function poll() {
+    const unoIp = document.getElementById('unoIp').value.trim();
+    const genIp = document.getElementById('genIp').value.trim();
+    try {
+      const r = await fetch(`http://${unoIp}:8081/stats`);
+      const d = await r.json();
+      const badge = document.getElementById('connBadge');
+      badge.innerText = d.online ? 'UNO Q: ONLINE' : 'UNO Q: SWITCHING...';
+      badge.className = 'badge ' + (d.online ? 'online' : 'offline');
+      document.getElementById('activeModel').innerText = `Active: ${d.scenario_name}`;
+      if (d.online) {
+        document.getElementById('mAcc').innerText = (d.live_accuracy * 100).toFixed(1) + '%';
+        document.getElementById('mTotal').innerText = d.total;
+        document.getElementById('mSplit').innerText = `${d.pred_attack} / ${d.pred_benign}`;
+        document.getElementById('mRss').innerText = d.rss_mb + ' MB';
+      }
+    } catch {
+      document.getElementById('connBadge').innerText = 'UNO Q: OFFLINE';
+      document.getElementById('connBadge').className = 'badge offline';
+    }
+    try {
+      const gr = await fetch(`http://${genIp}:9090/status`);
+      const gd = await gr.json();
+      document.getElementById('genStatus').innerText = `Traffic Gen: ${gd.log}`;
+    } catch {}
+  }
+  setInterval(poll, 1500);
+
+async function stopAndReport() {
+  const unoIp = document.getElementById('unoIp').value.trim();
+  document.getElementById('modelStatus').innerText = 'Stopping run & archiving to master dataset...';
+  const res = await fetch(`http://${unoIp}:8081/stop`, { method: 'POST' });
+  const r = await res.json();
+  ['paper','retrained','onnx'].forEach(k => document.getElementById('btn-'+k).classList.remove('active'));
+  const box = document.getElementById('reportBox');
+  const content = document.getElementById('reportContent');
+  box.style.display = 'block';
+  if (!r.ok) {
+    content.innerHTML = `<b>${r.message}</b>`;
+    return;
+  }
+  content.innerHTML = `
+    <b>Run ID:</b> ${r.run_id} &nbsp;|&nbsp; <b>Model:</b> ${r.scenario_name}<br>
+    <b>Flows:</b> ${r.total} &nbsp;|&nbsp; <b>Accuracy:</b> ${r.accuracy}% &nbsp;|&nbsp; <b>Precision:</b> ${r.precision}% &nbsp;|&nbsp; <b>Recall:</b> ${r.recall}% &nbsp;|&nbsp; <b>F1:</b> ${r.f1}% &nbsp;|&nbsp; <b>FPR:</b> ${r.fpr}%<br>
+    <b>Confusion Matrix:</b> TP=${r.tp} (Caught) | FN=${r.fn} (Missed) | TN=${r.tn} (Normal OK) | FP=${r.fp} (False Alarm)<br>
+    <b>Hardware Overhead:</b> Avg Prep = ${r.avg_prep_ms} ms &nbsp;|&nbsp; Avg Infer = ${r.avg_infer_ms} ms &nbsp;|&nbsp; Avg RAM = ${r.avg_rss_mb} MB<br>
+    <b>GitHub Master Dataset:</b> Appended ${r.total} rows → <code>${r.master_csv}</code> (<b>${r.master_total_rows} total rows</b>)
+  `;
+  document.getElementById('modelStatus').innerText = 'Stopped. Report generated & saved.';
+}
+
+</script>
+</body>
+</html>

@@ -49,6 +49,37 @@ An end-to-end hardware evaluation of a published IEEE quantized BiLSTM Intrusion
 
 ---
 
+## Repository Structure
+
+```text
+unoq-iot-ids-audit/
+├── README.md                               # Project overview, benchmark tables, and demo runbook
+├── .gitignore                              # Excludes venvs, caches, and raw 2017 CSVs
+├── unoq/                                   # Code and models deployed on the Arduino Uno Q
+│   ├── requirements.txt                    # Python dependencies from the Uno Q virtual environment
+│   ├── scripts/
+│   │   ├── demo_controller.py              # Port 8081: switches scenarios, stops runs, generates reports
+│   │   ├── live_ids_server.py              # Port 8080: PyTorch BiLSTM live inference server
+│   │   ├── live_ids_onnx.py                # Port 8080: PyTorch-free ONNX Runtime inference server
+│   │   ├── train_live.py                   # Retrains the paper BiLSTM on live captured flows
+│   │   └── train_patched_onnx.py           # Trains LeanIDSNet MLP and exports to ONNX
+│   └── models/
+│       ├── cicids_ga_quantised_model.pth   # Original 2017 CICIDS quantized BiLSTM (126.5 KB)
+│       ├── friday_ga37_scaler.joblib       # Frozen 2017 Friday feature scaler
+│       ├── cicids_ga_live_quantised.pth    # Live-retrained BiLSTM checkpoint
+│       ├── live_ga37_scaler.joblib         # Live-fitted feature scaler
+│       └── live_patched_mlp.onnx           # Patched LeanIDSNet ONNX model
+├── traffic-gen/                            # Runs on laptop or homelab server
+│   ├── Dockerfile                          # Portable Debian container with hping3 and nmap
+│   └── traffic_api.py                      # Port 9090: HTTP API for repeatable benign and attack bursts
+├── dashboard/                              # Runs in a local browser
+│   └── dashboard.html                      # Live control panel, telemetry cards, and report viewer
+└── data/                                   # Recorded evaluation datasets
+    ├── master_unoq_dataset.csv             # Master appended dataset across all completed runs
+    └── runs/                               # Per-run CSV logs (run_<timestamp>_<scenario>.csv)
+
+---
+
 ## Quickstart & Live Demo Runbook
 
 Connect both your **Arduino Uno Q** and **Laptop** to the same local network or mobile hotspot.
